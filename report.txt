@@ -1,0 +1,74 @@
+实验名称：综合运用 GCC、Makefile、GDB 和函数库制作（圆面积）
+
+一、项目结构
+- circle.h：函数声明
+- distance.c：两点距离 distance(x1,y1,x2,y2)
+- area.c：圆面积 area(radius) = π r^2
+- circle_area.c：area_point(x1,y1,x2,y2) 调用 distance + area
+- main.c：从命令行读取坐标并输出面积
+- Makefile：生成静态库/动态库与两种可执行文件
+
+二、编译与运行记录
+1) 清理并构建
+  make clean && make all
+
+2) 运行（示例：两点 (0,0) 与 (3,4)，半径应为 5）
+  ./main_dynamic 0 0 3 4
+
+期望输出（数值允许有小误差）：
+  distance: dx=3.000000 dy=4.000000 dsquared=25.000000
+  area_point: radius=5.000000
+  circle area = 78.539816
+
+三、printf 中间变量验证
+- distance.c 输出 dx、dy、dsquared
+- circle_area.c 输出 radius
+观察：
+- dx=3, dy=4, dsquared=25，sqrt(25)=5，与半径一致
+
+四、GDB 调试关键步骤（main_dynamic）
+1) 启动 gdb
+  gdb ./main_dynamic
+
+2) 在 area_point 入口断点
+  (gdb) break area_point
+
+3) 运行并传入参数
+  (gdb) run 0 0 3 4
+
+4) 单步/查看变量（两种方式任选）
+  方式A：直接进函数后继续单步，直到 radius 赋值后查看
+    (gdb) next
+    (gdb) next
+    (gdb) print radius
+
+  方式B：直接调用 distance/area 的返回值对照（用于确认计算链路）
+    (gdb) step
+    (gdb) finish
+
+五、nm 符号分析
+1) 静态库符号（只看定义的全局符号）
+  nm -g --defined-only libcircle.a | sort
+
+2) 动态库导出符号
+  nm -D --defined-only libcircle.so | sort
+
+检查点：
+- 能看到 distance、area、area_point 三个符号
+- libcircle.so 使用 -D 查看动态导出符号更直观
+
+六、objdump 反汇编分析
+1) 反汇编 main_static（静态链接版本）
+  objdump -d main_static | less
+
+观察点（结论写法示例）：
+- main_static 中通常能在 .text 里找到 distance/area/area_point 的实现片段
+  （因为静态库代码被链接进可执行文件）
+- main_dynamic 则更多通过 PLT/GOT 调用共享库函数
+
+七、动态库加载说明
+- Makefile 为 main_dynamic 设置了 rpath 为 $ORIGIN，所以一般在同目录下运行不需要 LD_LIBRARY_PATH。
+- 若不使用 rpath，可用：
+  export LD_LIBRARY_PATH=.
+  ./main_dynamic 0 0 3 4
+
